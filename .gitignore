@@ -1,0 +1,53 @@
+# Environment files: keep example templates tracked, ignore real environment files.
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Python bytecode and virtual environments.
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Python test and tool caches.
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Flask instance-specific local data.
+instance/
+
+# Node.js and frontend build artifacts.
+node_modules/
+.next/
+out/
+dist/
+build/
+coverage/
+.turbo/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Python coverage and test artifacts.
+htmlcov/
+.coverage
+.coverage.*
+
+# Local backup files created during development.
+*.backup-*
+
+# Local audit reports and helper scripts.
+T024-audit-*.txt
+T025-audit-*.txt
+/audit_t028.ps1
+/finalize_t004.ps1
+/reconcile_t001_hybrid_auth.ps1
+
+# Local database files.
+*.db
+*.sqlite
+*.sqlite3
