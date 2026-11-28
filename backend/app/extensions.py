@@ -17,3 +17,8 @@ migrate = Migrate()
 
 # JWT access token creation and verification.
 jwt = JWTManager()
+
+@jwt.user_identity_loader
+def _jwt_identity_to_string(identity: object) -> str:
+    # Convert integer database IDs to RFC-compliant string JWT subjects.
+    return str(identity)

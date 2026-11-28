@@ -34,6 +34,17 @@ class RegisterSchema(Schema):
 
 
 class LoginSchema(Schema):
-    """TODO: Define fields and validators from the approved API contract."""
+    """Validate login credentials without exposing the password on dump."""
 
-    pass
+    email = fields.String(
+        required=True,
+        validate=[
+            validate.Length(max=255),
+            validate.Email(),
+        ],
+    )
+    password = fields.String(
+        required=True,
+        load_only=True,
+        validate=validate.Length(min=1),
+    )

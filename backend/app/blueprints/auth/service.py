@@ -4,6 +4,8 @@ from collections.abc import Mapping
 
 from sqlalchemy.exc import IntegrityError
 
+from flask_jwt_extended import create_access_token
+
 from app.extensions import bcrypt, db
 from app.models import User
 
@@ -50,3 +52,24 @@ def register_user(registration_data: Mapping[str, str]) -> dict[str, int | str]:
         "name": user.name,
         "email": user.email,
     }
+
+class InvalidCredentialsError(Exception):
+    """Raised when an email/password pair cannot be authenticated."""
+
+
+def authenticate_user(credentials: Mapping[str, str]) -> dict[str, str]:
+    """Verify a user's credentials and return a short-lived access token.
+
+    The caller must pass credentials already validated by LoginSchema.
+    A single error is used for unknown email addresses and incorrect passwords
+    to avoid disclosing whether an account exists.
+    """
+    email = credentials["email"]
+    password = credentials["password"]
+
+    user = User.query.filter_by(email=email).first()
+    if user is None or not bcrypt.check_password_hash(user.password_hash, password):
+        raise InvalidCredentialsError("Invalid credentials")
+
+    access_token = create_access_token(identity=user.id)
+    return {"access_token": access_token}

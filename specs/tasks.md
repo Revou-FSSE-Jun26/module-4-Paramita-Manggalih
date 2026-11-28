@@ -290,7 +290,7 @@ NFR acceptance criteria remain as described in each source section of `requireme
   - Tangani email duplikat.
   - Response sukses mengikuti envelope dan HTTP status yang disepakati.
 
-- [ ] **T030 [P1] — Implementasikan login schema dan service.**
+- [x] **T030 [P1] — Implementasikan login schema dan service.**
   - Implementasikan `POST /api/auth/login`.
   - Verifikasi email dan password.
   - Buat JWT menggunakan Flask-JWT-Extended.
