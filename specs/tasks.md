@@ -296,7 +296,7 @@ NFR acceptance criteria remain as described in each source section of `requireme
   - Buat JWT menggunakan Flask-JWT-Extended.
   - Terapkan expiry token.
 
-- [ ] **T031 [P1] — Implementasikan proteksi endpoint.**
+- [x] **T031 [P1] — Implementasikan proteksi endpoint.**
   - Gunakan `@jwt_required()` pada endpoint yang memerlukan autentikasi.
   - Request tanpa token valid menghasilkan HTTP 401.
   - Ambil identitas pengguna dari token yang tervalidasi.
