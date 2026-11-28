@@ -8,7 +8,7 @@ from flask import Blueprint, Flask, jsonify
 from flask_cors import CORS
 
 from app.config import Config
-from app.extensions import db, jwt, migrate
+from app.extensions import bcrypt, db, jwt, migrate
 from app.error_handlers import register_error_handlers
 from app.models import Board as _Board, BoardMembership as _BoardMembership, Card as _Card, CardAssignment as _CardAssignment, Comment as _Comment, Column as _Column, Notification as _Notification, User as _User  # noqa: F401
 
@@ -172,12 +172,18 @@ def create_app(config_overrides: dict | None = None) -> Flask:
     if config_overrides:
         app.config.update(config_overrides)
 
+    # Keep password preprocessing consistent for registration and future login.
+    # This must be set before bcrypt.init_app(app), and must not change after
+    # password hashes have been created.
+    app.config["BCRYPT_HANDLE_LONG_PASSWORDS"] = True
+
     _validate_app_config(app)
 
     # Initialize shared extensions.
     db.init_app(app)
     migrate.init_app(app, db)
     jwt.init_app(app)
+    bcrypt.init_app(app)
     register_error_handlers(app)
 
     # CORS is restricted to the configured frontend origin.

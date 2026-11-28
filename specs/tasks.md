@@ -278,13 +278,13 @@ NFR acceptance criteria remain as described in each source section of `requireme
 
 ## 3.1 Backend Authentication
 
-- [ ] **T028 [P1] — Implementasikan registration schema.**
+- [x] **T028 [P1] — Implementasikan registration schema.**
   - Validasi nama, email, dan password.
   - Tolak field wajib yang tidak tersedia.
   - Validasi format data.
   - Pastikan password tidak disimpan dalam bentuk plaintext.
 
-- [ ] **T029 [P1] — Implementasikan registration service dan route.**
+- [x] **T029 [P1] — Implementasikan registration service dan route.**
   - Implementasikan `POST /api/auth/register`.
   - Hash password sebelum penyimpanan.
   - Tangani email duplikat.
