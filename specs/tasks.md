@@ -342,7 +342,7 @@ NFR acceptance criteria remain as described in each source section of `requireme
   - Password tidak dapat diperbarui melalui endpoint profile.
   - Response profile tidak memuat password atau password hash.
 
-- [ ] **T038 [P1] — Implementasikan profile endpoints.**
+- [x] **T038 [P1] — Implementasikan profile endpoints.**
   - `GET /api/users/me`.
   - `PATCH /api/users/me`.
   - Batasi akses ke pengguna yang sedang terautentikasi.
