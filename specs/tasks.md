@@ -317,7 +317,7 @@ NFR acceptance criteria remain as described in each source section of `requireme
   - Setelah login sukses, arahkan pengguna ke halaman yang sesuai.
   - Terapkan session flow sesuai keputusan T032.
 
-- [ ] **T034 [P1] — Implementasikan frontend registration flow.**
+- [x] **T034 [P1] — Implementasikan frontend registration flow.**
   - Halaman `/register`.
   - Validasi form.
   - Kirim data ke endpoint registrasi.

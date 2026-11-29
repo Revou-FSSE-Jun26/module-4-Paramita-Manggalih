@@ -180,3 +180,44 @@ main {
     border-radius: 16px;
   }
 }
+/* T034: registration feedback and navigation. */
+.auth-link {
+  color: #294783;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.auth-link:hover {
+  color: #203a6d;
+  text-decoration: underline;
+}
+
+.auth-link:focus-visible {
+  border-radius: 3px;
+  outline: 3px solid rgb(70 104 178 / 30%);
+  outline-offset: 3px;
+}
+
+.auth-success {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid #b7dfc6;
+  border-radius: 10px;
+  background: #f0faf3;
+  color: #205b37;
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.auth-success p {
+  margin: 0;
+}
+
+.auth-success-title {
+  font-weight: 750;
+}
+
+.auth-success-link {
+  justify-self: start;
+}
