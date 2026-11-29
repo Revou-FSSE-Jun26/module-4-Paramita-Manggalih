@@ -337,7 +337,7 @@ NFR acceptance criteria remain as described in each source section of `requireme
 
 ## 3.3 User Profile
 
-- [ ] **T037 [P1] — Implementasikan profile schema dan service.**
+- [x] **T037 [P1] — Implementasikan profile schema dan service.**
   - Field yang dapat diperbarui hanya name dan email.
   - Password tidak dapat diperbarui melalui endpoint profile.
   - Response profile tidak memuat password atau password hash.
