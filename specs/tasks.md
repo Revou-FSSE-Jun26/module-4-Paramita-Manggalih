@@ -303,7 +303,7 @@ NFR acceptance criteria remain as described in each source section of `requireme
 
 ## 3.2 Frontend Session Architecture
 
-- [ ] **T032 [P0] — Implementasikan hybrid JWT AuthContext dan HttpOnly session cookie.**
+- [x] **T032 [P0] — Implementasikan hybrid JWT AuthContext dan HttpOnly session cookie.**
   - Login memanggil Flask `POST /api/auth/login` melalui `apiClient.ts`.
   - Simpan access token dan profil pada AuthContext dalam memory state.
   - Sinkronkan salinan token ke cookie HttpOnly melalui `POST /api/session` setelah validasi server-side.
