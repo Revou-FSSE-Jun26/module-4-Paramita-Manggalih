@@ -310,7 +310,7 @@ NFR acceptance criteria remain as described in each source section of `requireme
   - Pulihkan profil dan access token melalui `GET /api/session` setelah refresh.
   - Jangan gunakan localStorage atau sessionStorage.
   - Server Components membaca cookie; Client Components memakai token dari AuthContext.
-- [ ] **T033 [P1] — Implementasikan frontend login flow.**
+- [x] **T033 [P1] — Implementasikan frontend login flow.**
   - Halaman `/login`.
   - Validasi form.
   - Tampilkan pesan kesalahan login.
