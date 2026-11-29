@@ -324,7 +324,7 @@ NFR acceptance criteria remain as described in each source section of `requireme
   - Tampilkan hasil berhasil atau gagal.
   - Tangani email yang sudah terdaftar.
 
-- [ ] **T035 [P1] — Implementasikan AuthContext dan session bootstrap.**
+- [x] **T035 [P1] — Implementasikan AuthContext dan session bootstrap.**
   - Pulihkan status autentikasi setelah page refresh.
   - Pisahkan state profil dan status loading.
   - Jangan menyimpan password.
