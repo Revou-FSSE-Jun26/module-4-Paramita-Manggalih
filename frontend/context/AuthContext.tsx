@@ -114,11 +114,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
-      await fetch("/api/session/logout", {
+      const response = await fetch("/api/session/logout", {
         method: "POST",
         headers: { Accept: "application/json" },
+        cache: "no-store",
       });
+
+      if (!response.ok) {
+        throw new Error("Unable to clear the server session");
+      }
     } finally {
+      // Always clear client memory, even when the server request fails.
       setAccessToken(null);
       setUser(null);
     }

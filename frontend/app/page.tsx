@@ -1,8 +1,16 @@
+import RequireAuth from "@/components/auth/RequireAuth";
+import LogoutButton from "@/components/auth/LogoutButton";
+
 export default function HomePage() {
   return (
-    <main>
-      <h1>RevoTask</h1>
-      <p>Frontend foundation is ready.</p>
-    </main>
+    <RequireAuth>
+      <main>
+        <header>
+          <h1>RevoTask</h1>
+          <LogoutButton />
+        </header>
+        <p>Frontend foundation is ready.</p>
+      </main>
+    </RequireAuth>
   );
 }

@@ -330,7 +330,7 @@ NFR acceptance criteria remain as described in each source section of `requireme
   - Jangan menyimpan password.
   - Terapkan penyimpanan JWT sesuai hasil keputusan T032.
 
-- [ ] **T036 [P1] — Implementasikan logout.**
+- [x] **T036 [P1] — Implementasikan logout.**
   - Bersihkan state autentikasi.
   - Hapus session sesuai pendekatan yang telah dipilih.
   - Pastikan pengguna tidak dapat mengakses kembali halaman terlindungi setelah logout.
