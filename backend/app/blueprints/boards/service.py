@@ -11,7 +11,7 @@ from typing import Any
 from sqlalchemy.orm import selectinload, with_loader_criteria
 
 from app.extensions import db
-from app.models import Board, BoardMembership, Card, Column
+from app.models import Board, BoardMembership, Card, Column, User
 
 
 _BOARD_FIELDS = {"name", "description"}
@@ -108,6 +108,39 @@ def get_board_membership(
     )
 
 
+def require_board_access(
+    board_id: int,
+    user_id: int,
+    *,
+    require_admin: bool = False,
+) -> tuple[BoardMembership | None, str | None]:
+    """Return (membership, error_message) for the given board and user.
+
+    Encapsulates the two-step authorization check used by GET detail, PATCH,
+    and DELETE board endpoints.  The route layer must translate the error
+    message into an HTTP response; this function never raises or returns HTTP
+    objects.
+
+    Cases:
+    - Board does not exist → (None, "Board not found")
+    - User is not a member → (None, "Forbidden")
+    - require_admin and user is not an administrator → (None, "Forbidden")
+    - Otherwise → (membership, None)
+    """
+    board = db.session.get(Board, board_id)
+    if board is None:
+        return None, "Board not found"
+
+    membership = get_board_membership(board_id, user_id)
+    if membership is None:
+        return None, "Forbidden"
+
+    if require_admin and membership.role != "administrator":
+        return None, "Forbidden"
+
+    return membership, None
+
+
 def update_board(
     board_id: int,
     update_data: Mapping[str, Any],
@@ -144,4 +177,56 @@ def delete_board(board_id: int) -> bool:
         return False
 
     db.session.delete(board)
+    return True
+
+def get_user_by_email(email: str) -> User | None:
+    """Find a registered user by email."""
+    return (
+        db.session.query(User)
+        .filter(User.email == email)
+        .one_or_none()
+    )
+
+
+def create_board_membership(
+    board_id: int,
+    user_id: int,
+    role: str = "member",
+) -> BoardMembership | None:
+    """Create a membership unless the user is already a member."""
+    existing = get_board_membership(board_id, user_id)
+    if existing is not None:
+        return None
+
+    membership = BoardMembership(
+        board_id=board_id,
+        user_id=user_id,
+        role=role,
+    )
+    db.session.add(membership)
+    db.session.flush()
+    return membership
+
+
+def update_board_membership_role(
+    board_id: int,
+    user_id: int,
+    role: str,
+) -> BoardMembership | None:
+    """Update a member's role without committing."""
+    membership = get_board_membership(board_id, user_id)
+    if membership is None:
+        return None
+
+    membership.role = role
+    return membership
+
+
+def delete_board_membership(board_id: int, user_id: int) -> bool:
+    """Delete a membership without committing."""
+    membership = get_board_membership(board_id, user_id)
+    if membership is None:
+        return False
+
+    db.session.delete(membership)
     return True

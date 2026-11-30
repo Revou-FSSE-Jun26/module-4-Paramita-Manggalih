@@ -252,7 +252,7 @@ def test_get_board_returns_404_when_missing(client, app):
 def test_update_board_changes_name(client, app):
     with app.app_context():
         user = create_user()
-        board = create_member_board(user.id)
+        board = create_member_board(user.id, role="administrator")
         board_id = board.id
         user_id = user.id
 
@@ -273,7 +273,7 @@ def test_update_board_changes_name(client, app):
 def test_update_board_accepts_description_only_and_null(client, app):
     with app.app_context():
         user = create_user()
-        board = create_member_board(user.id)
+        board = create_member_board(user.id, role="administrator")
         board_id = board.id
         user_id = user.id
 
@@ -295,7 +295,7 @@ def test_update_board_accepts_description_only_and_null(client, app):
 def test_update_board_rejects_empty_or_unknown_payload(client, app, payload):
     with app.app_context():
         user = create_user()
-        board = create_member_board(user.id)
+        board = create_member_board(user.id, role="administrator")
         board_id = board.id
         user_id = user.id
 
@@ -327,7 +327,7 @@ def test_update_board_returns_404_when_missing(client, app):
 def test_delete_board_returns_200_and_removes_board(client, app):
     with app.app_context():
         user = create_user()
-        board = create_member_board(user.id)
+        board = create_member_board(user.id, role="administrator")
         board_id = board.id
         user_id = user.id
 

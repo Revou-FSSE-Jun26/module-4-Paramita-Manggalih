@@ -97,7 +97,30 @@ class BoardSchema(Schema):
         return BoardColumnSchema(many=True).dump(columns)
 
 
-class MemberSchema(Schema):
-    """TODO: Define membership fields in the dedicated membership task."""
+class InviteMemberSchema(Schema):
+    """Validate POST /api/boards/<id>/members."""
 
-    pass
+    class Meta:
+        unknown = RAISE
+
+    email = fields.Email(required=True)
+
+
+class UpdateMemberRoleSchema(Schema):
+    """Validate PATCH /api/boards/<id>/members/<user_id>."""
+
+    class Meta:
+        unknown = RAISE
+
+    role = fields.String(
+        required=True,
+        validate=validate.OneOf(["member", "administrator"]),
+    )
+
+
+class MemberSchema(Schema):
+    """Serialize public Board membership fields."""
+
+    user_id = fields.Integer(dump_only=True)
+    role = fields.String(dump_only=True)
+    joined_at = fields.DateTime(format="iso", dump_only=True)
