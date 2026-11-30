@@ -355,7 +355,7 @@ NFR acceptance criteria remain as described in each source section of `requireme
 
 # Phase 4 — Boards and Membership
 
-- [ ] **T040 [P1] — Implementasikan Board schema.**
+- [x] **T040 [P1] — Implementasikan Board schema.**
   - Validasi request create, update, dan response Board.
   - Serialisasi Board sesuai response nested design.
   - Sertakan Column dan active Card sesuai kontrak board detail.
