@@ -347,7 +347,7 @@ NFR acceptance criteria remain as described in each source section of `requireme
   - `PATCH /api/users/me`.
   - Batasi akses ke pengguna yang sedang terautentikasi.
 
-- [ ] **T039 [P1] — Implementasikan halaman `/profile`.**
+- [x] **T039 [P1] — Implementasikan halaman `/profile`.**
   - Tampilkan profil pengguna.
   - Sediakan form perubahan nama dan email.
   - Tampilkan validation dan API errors.

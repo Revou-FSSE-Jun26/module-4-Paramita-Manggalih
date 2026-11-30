@@ -18,6 +18,7 @@ export type AuthContextValue = {
   isLoading: boolean;
   establishSession: (accessToken: string) => Promise<SafeUser>;
   refreshSession: () => Promise<void>;
+  updateUser: (user: SafeUser) => void;
   logout: () => Promise<void>;
 };
 
@@ -78,6 +79,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void refreshSession();
   }, [refreshSession]);
 
+  const updateUser = useCallback((nextUser: SafeUser) => {
+    setUser(nextUser);
+  }, []);
+
   const establishSession = useCallback(async (token: string): Promise<SafeUser> => {
     if (!token.trim()) throw new Error("Access token is required");
 
@@ -137,8 +142,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isLoading,
     establishSession,
     refreshSession,
+    updateUser,
     logout,
-  }), [accessToken, user, isLoading, establishSession, refreshSession, logout]);
+  }), [accessToken, user, isLoading, establishSession, refreshSession, updateUser, logout]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
