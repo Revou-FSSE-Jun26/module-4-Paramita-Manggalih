@@ -360,7 +360,7 @@ NFR acceptance criteria remain as described in each source section of `requireme
   - Serialisasi Board sesuai response nested design.
   - Sertakan Column dan active Card sesuai kontrak board detail.
 
-- [ ] **T041 [P1] — Implementasikan Board service.**
+- [x] **T041 [P1] — Implementasikan Board service.**
   - Membuat Board.
   - Mengambil daftar Board pengguna.
   - Mengambil detail Board.
