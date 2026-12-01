@@ -1,0 +1,414 @@
+"""Integration tests for Column endpoints (T048)."""
+
+import pytest
+from flask_jwt_extended import create_access_token
+from sqlalchemy import event
+
+from app import create_app
+from app.extensions import db
+from app.models import Board, BoardMembership, Column, User
+
+
+@pytest.fixture
+def app():
+    application = create_app({
+        "TESTING": True,
+        "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
+        "JWT_SECRET_KEY": "revotask-column-endpoints-test-secret-key-32-bytes",
+        "JWT_ACCESS_TOKEN_EXPIRES": 3600,
+        "FLASK_ENV": "development",
+        "FRONTEND_URL": "http://localhost:3000",
+    })
+
+    with application.app_context():
+        if db.engine.dialect.name == "sqlite":
+            @event.listens_for(db.engine, "connect")
+            def _enable_sqlite_foreign_keys(dbapi_connection, connection_record):
+                cursor = dbapi_connection.cursor()
+                cursor.execute("PRAGMA foreign_keys=ON")
+                cursor.close()
+
+            with db.engine.connect() as connection:
+                assert connection.exec_driver_sql(
+                    "PRAGMA foreign_keys"
+                ).scalar_one() == 1
+
+        db.create_all()
+        yield application
+        db.session.remove()
+        db.drop_all()
+
+
+@pytest.fixture
+def client(app):
+    return app.test_client()
+
+
+def create_user(email="column-endpoint@example.com"):
+    user = User(
+        name="Column Endpoint User",
+        email=email,
+        password_hash="test-hash",
+    )
+    db.session.add(user)
+    db.session.commit()
+    return user
+
+
+def create_board_for_user(user_id, *, role="administrator", name="Column Board"):
+    board = Board(name=name, created_by=user_id)
+    board.memberships.append(
+        BoardMembership(user_id=user_id, role=role)
+    )
+    db.session.add(board)
+    db.session.commit()
+    return board
+
+
+def auth_headers(app, user_id):
+    with app.app_context():
+        token = create_access_token(identity=user_id)
+    return {"Authorization": f"Bearer {token}"}
+
+
+def create_column_for_board(board_id, *, name="To Do", order=1.0):
+    column = Column(
+        board_id=board_id,
+        name=name,
+        order=order,
+        is_done=False,
+    )
+    db.session.add(column)
+    db.session.commit()
+    return column
+
+
+def test_create_column_returns_201_with_public_fields(client, app):
+    with app.app_context():
+        user = create_user()
+        board = create_board_for_user(user.id)
+        board_id = board.id
+        user_id = user.id
+
+    response = client.post(
+        f"/api/boards/{board_id}/columns",
+        json={"name": "To Do"},
+        headers=auth_headers(app, user_id),
+    )
+
+    assert response.status_code == 201
+    body = response.get_json()
+    assert set(body) == {"data"}
+    assert body["data"]["name"] == "To Do"
+    assert body["data"]["board_id"] == board_id
+    assert body["data"]["order"] == 1.0
+    assert body["data"]["is_done"] is False
+    assert "id" in body["data"]
+    assert "created_at" in body["data"]
+
+
+def test_create_column_appends_after_existing_columns(client, app):
+    with app.app_context():
+        user = create_user("append-column@example.com")
+        board = create_board_for_user(user.id)
+        create_column_for_board(board.id, name="To Do", order=1.0)
+        create_column_for_board(board.id, name="In Progress", order=2.0)
+        board_id = board.id
+        user_id = user.id
+
+    response = client.post(
+        f"/api/boards/{board_id}/columns",
+        json={"name": "Done"},
+        headers=auth_headers(app, user_id),
+    )
+
+    assert response.status_code == 201
+    assert response.get_json()["data"]["order"] == 3.0
+
+
+def test_create_column_accepts_is_done(client, app):
+    with app.app_context():
+        user = create_user("done-column@example.com")
+        board = create_board_for_user(user.id)
+        board_id = board.id
+        user_id = user.id
+
+    response = client.post(
+        f"/api/boards/{board_id}/columns",
+        json={"name": "Completed", "is_done": True},
+        headers=auth_headers(app, user_id),
+    )
+
+    assert response.status_code == 201
+    assert response.get_json()["data"]["is_done"] is True
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {"name": ""},
+        {"name": "   "},
+        {"name": "x" * 256},
+        {"name": "Valid", "board_id": 999},
+        {"name": "Valid", "order": 99.0},
+    ],
+)
+def test_create_column_rejects_invalid_payload(client, app, payload):
+    with app.app_context():
+        user = create_user("invalid-create@example.com")
+        board = create_board_for_user(user.id)
+        board_id = board.id
+        user_id = user.id
+
+    response = client.post(
+        f"/api/boards/{board_id}/columns",
+        json=payload,
+        headers=auth_headers(app, user_id),
+    )
+
+    assert response.status_code == 422
+    assert "error" in response.get_json()
+
+
+def test_create_column_rejects_non_object_json(client, app):
+    with app.app_context():
+        user = create_user("non-object-create@example.com")
+        board = create_board_for_user(user.id)
+        board_id = board.id
+        user_id = user.id
+
+    response = client.post(
+        f"/api/boards/{board_id}/columns",
+        json=["not", "an", "object"],
+        headers=auth_headers(app, user_id),
+    )
+
+    assert response.status_code == 422
+    assert response.get_json() == {
+        "error": "Request body must be a JSON object"
+    }
+
+
+def test_create_column_returns_404_when_board_missing(client, app):
+    with app.app_context():
+        user = create_user("missing-board-column@example.com")
+        user_id = user.id
+
+    response = client.post(
+        "/api/boards/99999/columns",
+        json={"name": "To Do"},
+        headers=auth_headers(app, user_id),
+    )
+
+    assert response.status_code == 404
+    assert response.get_json() == {"error": "Board not found"}
+
+
+def test_create_column_returns_403_for_non_member(client, app):
+    with app.app_context():
+        owner = create_user("column-owner@example.com")
+        outsider = create_user("column-outsider@example.com")
+        board = create_board_for_user(owner.id)
+        board_id = board.id
+        outsider_id = outsider.id
+
+    response = client.post(
+        f"/api/boards/{board_id}/columns",
+        json={"name": "To Do"},
+        headers=auth_headers(app, outsider_id),
+    )
+
+    assert response.status_code == 403
+    assert response.get_json() == {"error": "Forbidden"}
+
+
+def test_update_column_renames_column(client, app):
+    with app.app_context():
+        user = create_user("rename-column@example.com")
+        board = create_board_for_user(user.id)
+        column = create_column_for_board(board.id)
+        column_id = str(column.id)
+        user_id = user.id
+
+    response = client.patch(
+        f"/api/columns/{column_id}",
+        json={"name": "In Progress"},
+        headers=auth_headers(app, user_id),
+    )
+
+    assert response.status_code == 200
+    assert response.get_json()["data"] == {
+        "id": column_id,
+        "name": "In Progress",
+        "is_done": False,
+    }
+
+    with app.app_context():
+        assert db.session.get(Column, column.id).name == "In Progress"
+
+
+def test_update_column_can_change_is_done(client, app):
+    with app.app_context():
+        user = create_user("update-done-column@example.com")
+        board = create_board_for_user(user.id)
+        column = create_column_for_board(board.id)
+        column_id = str(column.id)
+        user_id = user.id
+
+    response = client.patch(
+        f"/api/columns/{column_id}",
+        json={"is_done": True},
+        headers=auth_headers(app, user_id),
+    )
+
+    assert response.status_code == 200
+    assert response.get_json()["data"]["is_done"] is True
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {"name": "   "},
+        {"name": "Valid", "board_id": 123},
+        {"is_done": "yes"},
+    ],
+)
+def test_update_column_rejects_invalid_payload(client, app, payload):
+    with app.app_context():
+        user = create_user("invalid-update-column@example.com")
+        board = create_board_for_user(user.id)
+        column = create_column_for_board(board.id)
+        column_id = str(column.id)
+        user_id = user.id
+
+    response = client.patch(
+        f"/api/columns/{column_id}",
+        json=payload,
+        headers=auth_headers(app, user_id),
+    )
+
+    assert response.status_code == 422
+    assert "error" in response.get_json()
+
+
+def test_update_column_returns_404_when_missing(client, app):
+    with app.app_context():
+        user = create_user("missing-update-column@example.com")
+        user_id = user.id
+
+    response = client.patch(
+        "/api/columns/00000000-0000-0000-0000-000000000001",
+        json={"name": "Updated"},
+        headers=auth_headers(app, user_id),
+    )
+
+    assert response.status_code == 404
+    assert response.get_json() == {"error": "Column not found"}
+
+
+def test_update_column_returns_403_for_non_member(client, app):
+    with app.app_context():
+        owner = create_user("update-owner@example.com")
+        outsider = create_user("update-outsider@example.com")
+        board = create_board_for_user(owner.id)
+        column = create_column_for_board(board.id)
+        column_id = str(column.id)
+        outsider_id = outsider.id
+
+    response = client.patch(
+        f"/api/columns/{column_id}",
+        json={"name": "Forbidden Update"},
+        headers=auth_headers(app, outsider_id),
+    )
+
+    assert response.status_code == 403
+    assert response.get_json() == {"error": "Forbidden"}
+
+
+def test_delete_column_returns_200_for_board_administrator(client, app):
+    with app.app_context():
+        user = create_user("delete-admin-column@example.com")
+        board = create_board_for_user(user.id, role="administrator")
+        column = create_column_for_board(board.id)
+        column_id = column.id
+        column_id_text = str(column.id)
+        user_id = user.id
+
+    response = client.delete(
+        f"/api/columns/{column_id_text}",
+        headers=auth_headers(app, user_id),
+    )
+
+    assert response.status_code == 200
+    assert response.get_json() == {
+        "data": {"message": "Column deleted"}
+    }
+
+    with app.app_context():
+        assert db.session.get(Column, column_id) is None
+
+
+def test_delete_column_returns_403_for_board_member(client, app):
+    with app.app_context():
+        user = create_user("delete-member-column@example.com")
+        board = create_board_for_user(user.id, role="member")
+        column = create_column_for_board(board.id)
+        column_id = str(column.id)
+        user_id = user.id
+
+    response = client.delete(
+        f"/api/columns/{column_id}",
+        headers=auth_headers(app, user_id),
+    )
+
+    assert response.status_code == 403
+    assert response.get_json() == {"error": "Forbidden"}
+
+
+def test_delete_column_returns_404_when_missing(client, app):
+    with app.app_context():
+        user = create_user("missing-delete-column@example.com")
+        user_id = user.id
+
+    response = client.delete(
+        "/api/columns/00000000-0000-0000-0000-000000000001",
+        headers=auth_headers(app, user_id),
+    )
+
+    assert response.status_code == 404
+    assert response.get_json() == {"error": "Column not found"}
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "payload"),
+    [
+        ("post", "/api/boards/1/columns", {"name": "To Do"}),
+        (
+            "patch",
+            "/api/columns/00000000-0000-0000-0000-000000000001",
+            {"name": "Updated"},
+        ),
+        (
+            "delete",
+            "/api/columns/00000000-0000-0000-0000-000000000001",
+            None,
+        ),
+    ],
+)
+def test_all_column_endpoints_require_jwt(client, method, path, payload):
+    response = getattr(client, method)(path, json=payload)
+
+    assert response.status_code == 401
+    assert "error" in response.get_json()
+
+
+def test_column_endpoints_reject_invalid_uuid_path(client):
+    response = client.patch(
+        "/api/columns/not-a-uuid",
+        json={"name": "Updated"},
+    )
+
+    assert response.status_code == 404
+

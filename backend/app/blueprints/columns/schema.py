@@ -10,6 +10,15 @@ from marshmallow import (
 )
 
 
+class StrictBoolean(fields.Boolean):
+    """Accept only native JSON Boolean values."""
+
+    def _deserialize(self, value, attr, data, **kwargs):
+        if type(value) is not bool:
+            raise ValidationError("Field must be a JSON Boolean.")
+        return value
+
+
 def _validate_column_name_non_blank(value: str) -> None:
     """Reject names containing only whitespace."""
     if not value.strip():
@@ -34,7 +43,7 @@ class _ColumnRequestSchema(Schema):
         required=False,
         validate=_COLUMN_NAME_VALIDATORS,
     )
-    is_done = fields.Boolean(required=False)
+    is_done = StrictBoolean(required=False)
 
     @validates_schema
     def validate_at_least_one_field(self, data, **kwargs):
@@ -51,7 +60,7 @@ class ColumnCreateSchema(_ColumnRequestSchema):
         required=True,
         validate=_COLUMN_NAME_VALIDATORS,
     )
-    is_done = fields.Boolean(load_default=False)
+    is_done = StrictBoolean(load_default=False)
 
 
 class ColumnUpdateSchema(_ColumnRequestSchema):

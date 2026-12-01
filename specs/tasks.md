@@ -406,7 +406,7 @@ NFR acceptance criteria remain as described in each source section of `requireme
   - Validasi akses pengguna ke board.
   - Pastikan Column selalu terhubung dengan Board.
 
-- [ ] **T048 [P1] — Implementasikan Column endpoints.**
+- [x] **T048 [P1] — Implementasikan Column endpoints.**
   - `POST /api/boards/<id>/columns`.
   - `PATCH /api/columns/<id>`.
   - `DELETE /api/columns/<id>`.
@@ -1049,3 +1049,4 @@ Sebuah task hanya dapat ditandai selesai apabila:
 7. Evidence tersedia jika task berkaitan dengan testing atau deployment.
 
 **Catatan:** Task list ini merupakan rencana implementasi. Status seluruh task dimulai dari belum dikerjakan. Jangan menandai task selesai sebelum ada bukti implementasi dan pengujian.
+
