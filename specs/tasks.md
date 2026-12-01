@@ -433,7 +433,7 @@ NFR acceptance criteria remain as described in each source section of `requireme
 
 ## 6.1 Card CRUD and Position
 
-- [ ] **T052 [P1] — Implementasikan Card schema.**
+- [x] **T052 [P1] — Implementasikan Card schema.**
   - Card ID menggunakan UUID.
   - Column ID menggunakan UUID.
   - `order` menggunakan Float.
