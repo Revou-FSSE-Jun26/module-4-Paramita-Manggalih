@@ -10,11 +10,15 @@ from app.extensions import db
 from app.models import Board, BoardMembership, Card, Column, User
 from app.blueprints.boards.service import (
     create_board,
+    create_board_membership,
     delete_board,
+    delete_board_membership,
     get_board_by_id,
     get_board_membership,
     list_boards_for_user,
+    require_board_access,
     update_board,
+    update_board_membership_role,
 )
 
 
@@ -298,3 +302,187 @@ def test_delete_board_permanently_cascades_memberships_columns_and_cards(app):
 def test_delete_board_returns_false_for_missing_board(app):
     with app.app_context():
         assert delete_board(999999) is False
+
+# Board Membership service tests
+
+
+def test_create_board_membership_adds_member(app):
+    with app.app_context():
+        admin = make_user("admin-membership@example.com")
+        member = make_user("new-member@example.com")
+        board = Board(name="Membership Service Board")
+        db.session.add_all([admin, member, board])
+        db.session.flush()
+
+        membership = create_board_membership(board.id, member.id)
+
+        assert membership is not None
+        assert membership.board_id == board.id
+        assert membership.user_id == member.id
+        assert membership.role == "member"
+        assert membership.joined_at is not None
+
+
+def test_create_board_membership_rejects_duplicate(app):
+    with app.app_context():
+        user = make_user()
+        board = Board(name="Duplicate Membership Board")
+        db.session.add_all([user, board])
+        db.session.flush()
+
+        first = create_board_membership(board.id, user.id)
+        second = create_board_membership(board.id, user.id)
+
+        assert first is not None
+        assert second is None
+        assert db.session.query(BoardMembership).filter_by(
+            board_id=board.id,
+            user_id=user.id,
+        ).count() == 1
+
+
+def test_create_board_membership_does_not_commit(app):
+    with app.app_context():
+        user = make_user()
+        board = Board(name="Membership Rollback Board")
+        db.session.add_all([user, board])
+        db.session.commit()
+
+        board_id = board.id
+        user_id = user.id
+
+        membership = create_board_membership(board_id, user_id)
+        assert membership is not None
+
+        db.session.rollback()
+
+        assert get_board_membership(board_id, user_id) is None
+
+
+def test_update_board_membership_role_changes_role(app):
+    with app.app_context():
+        user = make_user()
+        board = Board(name="Role Update Board")
+        db.session.add_all([user, board])
+        db.session.flush()
+
+        create_board_membership(board.id, user.id, role="member")
+        db.session.commit()
+
+        updated = update_board_membership_role(
+            board.id,
+            user.id,
+            "administrator",
+        )
+
+        assert updated is not None
+        assert updated.role == "administrator"
+
+
+def test_update_board_membership_role_returns_none_when_missing(app):
+    with app.app_context():
+        assert update_board_membership_role(
+            999999,
+            999999,
+            "administrator",
+        ) is None
+
+
+def test_delete_board_membership_removes_membership(app):
+    with app.app_context():
+        user = make_user()
+        board = Board(name="Membership Delete Board")
+        db.session.add_all([user, board])
+        db.session.flush()
+
+        create_board_membership(board.id, user.id)
+        db.session.commit()
+
+        board_id = board.id
+        user_id = user.id
+
+        assert delete_board_membership(board_id, user_id) is True
+        db.session.commit()
+
+        assert get_board_membership(board_id, user_id) is None
+
+
+def test_delete_board_membership_returns_false_when_missing(app):
+    with app.app_context():
+        assert delete_board_membership(999999, 999999) is False
+
+
+def test_require_board_access_allows_board_member(app):
+    with app.app_context():
+        user = make_user()
+        board = Board(name="Member Access Board")
+        db.session.add_all([user, board])
+        db.session.flush()
+
+        create_board_membership(board.id, user.id, role="member")
+
+        membership, error = require_board_access(board.id, user.id)
+
+        assert error is None
+        assert membership is not None
+        assert membership.role == "member"
+
+
+def test_require_board_access_rejects_member_for_admin_action(app):
+    with app.app_context():
+        user = make_user()
+        board = Board(name="Admin Access Board")
+        db.session.add_all([user, board])
+        db.session.flush()
+
+        create_board_membership(board.id, user.id, role="member")
+
+        membership, error = require_board_access(
+            board.id,
+            user.id,
+            require_admin=True,
+        )
+
+        assert membership is None
+        assert error == "Forbidden"
+
+
+def test_require_board_access_allows_administrator_for_admin_action(app):
+    with app.app_context():
+        user = make_user()
+        board = Board(name="Administrator Access Board")
+        db.session.add_all([user, board])
+        db.session.flush()
+
+        create_board_membership(board.id, user.id, role="administrator")
+
+        membership, error = require_board_access(
+            board.id,
+            user.id,
+            require_admin=True,
+        )
+
+        assert error is None
+        assert membership is not None
+        assert membership.role == "administrator"
+
+
+def test_require_board_access_rejects_non_member(app):
+    with app.app_context():
+        user = make_user()
+        board = Board(name="Private Access Board")
+        db.session.add_all([user, board])
+        db.session.flush()
+
+        membership, error = require_board_access(board.id, user.id)
+
+        assert membership is None
+        assert error == "Forbidden"
+
+
+def test_require_board_access_returns_not_found_for_missing_board(app):
+    with app.app_context():
+        membership, error = require_board_access(999999, 999999)
+
+        assert membership is None
+        assert error == "Board not found"

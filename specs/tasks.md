@@ -380,7 +380,7 @@ NFR acceptance criteria remain as described in each source section of `requireme
   - Terapkan hak akses pada service layer.
   - Non-member tidak dapat mengakses data board.
 
-- [ ] **T044 [P1] — Implementasikan membership service.**
+- [x] **T044 [P1] — Implementasikan membership service.**
   - Tambah anggota board.
   - Ubah role anggota.
   - Hapus anggota board.
