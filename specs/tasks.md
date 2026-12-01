@@ -387,7 +387,7 @@ NFR acceptance criteria remain as described in each source section of `requireme
   - Cegah membership duplikat.
   - Validasi hak Board Administrator sesuai design.
 
-- [ ] **T045 [P1] — Implementasikan membership endpoints.**
+- [x] **T045 [P1] — Implementasikan membership endpoints.**
   - `POST /api/boards/<id>/members`.
   - `PATCH /api/boards/<id>/members/<user_id>`.
   - `DELETE /api/boards/<id>/members/<user_id>`.
