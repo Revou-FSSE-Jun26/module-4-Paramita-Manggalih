@@ -423,7 +423,7 @@ NFR acceptance criteria remain as described in each source section of `requireme
   - Terapkan Float order strategy.
   - Pastikan perubahan urutan tersimpan.
 
-- [ ] **T051 [P1] — Implementasikan endpoint reorder Column.**
+- [x] **T051 [P1] — Implementasikan endpoint reorder Column.**
   - `PATCH /api/boards/<id>/columns/reorder`.
   - Terapkan kontrak payload hasil T050.
   - Tangani data tidak valid dan Column yang tidak termasuk board.

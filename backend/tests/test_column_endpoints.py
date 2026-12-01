@@ -664,3 +664,184 @@ def test_delete_column_member_with_populated_column_does_not_delete_data(
         assert db.session.get(Column, column_pk) is not None
         assert db.session.get(Card, card_id) is not None
 
+
+# T051: Column reorder endpoint tests.
+def test_reorder_columns_persists_full_list_order(client, app):
+    with app.app_context():
+        user = create_user("t051-reorder-success@example.com")
+        board = create_board_for_user(user.id)
+        first = create_column_for_board(board.id, name="To Do", order=1.0)
+        second = create_column_for_board(board.id, name="Doing", order=2.0)
+        third = create_column_for_board(board.id, name="Done", order=3.0)
+
+        board_id = board.id
+        user_id = user.id
+        ordered_ids = [str(third.id), str(first.id), str(second.id)]
+
+    response = client.patch(
+        f"/api/boards/{board_id}/columns/reorder",
+        json={"ordered_ids": ordered_ids},
+        headers=auth_headers(app, user_id),
+    )
+
+    assert response.status_code == 200
+    assert response.get_json() == {
+        "data": {"message": "Columns reordered"}
+    }
+
+    with app.app_context():
+        db.session.expire_all()
+        persisted = (
+            db.session.query(Column)
+            .filter(Column.board_id == board_id)
+            .order_by(Column.order.asc())
+            .all()
+        )
+
+        assert [str(column.id) for column in persisted] == ordered_ids
+        assert [column.order for column in persisted] == [1.0, 2.0, 3.0]
+
+
+def test_reorder_columns_allows_board_member(client, app):
+    with app.app_context():
+        owner = create_user("t051-reorder-owner@example.com")
+        member = create_user("t051-reorder-member@example.com")
+        board = create_board_for_user(owner.id)
+        board.memberships.append(
+            BoardMembership(user_id=member.id, role="member")
+        )
+        db.session.commit()
+
+        first = create_column_for_board(board.id, name="First", order=1.0)
+        second = create_column_for_board(board.id, name="Second", order=2.0)
+
+        board_id = board.id
+        member_id = member.id
+        ordered_ids = [str(second.id), str(first.id)]
+
+    response = client.patch(
+        f"/api/boards/{board_id}/columns/reorder",
+        json={"ordered_ids": ordered_ids},
+        headers=auth_headers(app, member_id),
+    )
+
+    assert response.status_code == 200
+
+
+def test_reorder_columns_rejects_invalid_payloads(client, app):
+    with app.app_context():
+        user = create_user("t051-reorder-invalid@example.com")
+        board = create_board_for_user(user.id)
+        first = create_column_for_board(board.id, name="First", order=1.0)
+        second = create_column_for_board(board.id, name="Second", order=2.0)
+
+        board_id = board.id
+        user_id = user.id
+        first_id = str(first.id)
+        second_id = str(second.id)
+
+    invalid_payloads = [
+        {},
+        {"ordered_ids": []},
+        {"ordered_ids": [first_id]},
+        {"ordered_ids": [first_id, first_id]},
+        {"ordered_ids": [first_id, "not-a-uuid"]},
+        {"ordered_ids": [first_id, second_id], "extra": True},
+    ]
+
+    for payload in invalid_payloads:
+        response = client.patch(
+            f"/api/boards/{board_id}/columns/reorder",
+            json=payload,
+            headers=auth_headers(app, user_id),
+        )
+
+        assert response.status_code == 422
+        assert response.get_json() == {"error": "Invalid column IDs"}
+
+    with app.app_context():
+        db.session.expire_all()
+        columns = (
+            db.session.query(Column)
+            .filter(Column.board_id == board_id)
+            .order_by(Column.order.asc())
+            .all()
+        )
+        assert [str(column.id) for column in columns] == [first_id, second_id]
+        assert [column.order for column in columns] == [1.0, 2.0]
+
+
+def test_reorder_columns_rejects_column_from_another_board(client, app):
+    with app.app_context():
+        user = create_user("t051-reorder-foreign@example.com")
+        board = create_board_for_user(user.id, name="Target Board")
+        other_board = create_board_for_user(
+            user.id,
+            name="Other Board",
+        )
+
+        first = create_column_for_board(board.id, name="First", order=1.0)
+        foreign = create_column_for_board(
+            other_board.id,
+            name="Foreign",
+            order=1.0,
+        )
+
+        board_id = board.id
+        user_id = user.id
+        first_id = str(first.id)
+        foreign_id = str(foreign.id)
+
+    response = client.patch(
+        f"/api/boards/{board_id}/columns/reorder",
+        json={"ordered_ids": [first_id, foreign_id]},
+        headers=auth_headers(app, user_id),
+    )
+
+    assert response.status_code == 422
+    assert response.get_json() == {"error": "Invalid column IDs"}
+
+
+def test_reorder_columns_returns_403_for_non_member(client, app):
+    with app.app_context():
+        owner = create_user("t051-reorder-owner-403@example.com")
+        outsider = create_user("t051-reorder-outsider@example.com")
+        board = create_board_for_user(owner.id)
+        first = create_column_for_board(board.id, order=1.0)
+
+        board_id = board.id
+        outsider_id = outsider.id
+        ordered_ids = [str(first.id)]
+
+    response = client.patch(
+        f"/api/boards/{board_id}/columns/reorder",
+        json={"ordered_ids": ordered_ids},
+        headers=auth_headers(app, outsider_id),
+    )
+
+    assert response.status_code == 403
+    assert response.get_json() == {"error": "Forbidden"}
+
+
+def test_reorder_columns_returns_404_when_board_missing(client, app):
+    with app.app_context():
+        user = create_user("t051-reorder-missing@example.com")
+        user_id = user.id
+
+    response = client.patch(
+        "/api/boards/99999/columns/reorder",
+        json={"ordered_ids": ["00000000-0000-0000-0000-000000000001"]},
+        headers=auth_headers(app, user_id),
+    )
+
+    assert response.status_code == 404
+    assert response.get_json() == {"error": "Board not found"}
+
+
+def test_reorder_columns_requires_jwt(client):
+    response = client.patch(
+        "/api/boards/1/columns/reorder",
+        json={"ordered_ids": ["00000000-0000-0000-0000-000000000001"]},
+    )
+
+    assert response.status_code == 401

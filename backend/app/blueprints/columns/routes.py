@@ -2,18 +2,21 @@
 
 from flask import Blueprint, request
 from flask_jwt_extended import get_jwt_identity, jwt_required
+from marshmallow import ValidationError
 
 from app.blueprints.boards.service import require_board_access
 from app.blueprints.columns.schema import (
     ColumnCreateSchema,
     ColumnSchema,
     ColumnUpdateSchema,
+    ReorderSchema,
 )
 from app.blueprints.columns.service import (
     create_column,
     get_column_by_id,
     update_column,
     delete_column,
+    reorder_columns,
 )
 from app.extensions import db
 from app.responses import error_response, success_response
@@ -145,3 +148,50 @@ def delete_column_endpoint(column_id):
         return error_response("Unable to delete Column", 500)
 
     return success_response({"message": "Column deleted"})
+
+
+# T051: Column reorder endpoint.
+@bp.patch("/boards/<int:board_id>/columns/reorder")
+@jwt_required()
+def reorder_columns_endpoint(board_id: int):
+    """Reorder every Column on a Board using the full-list contract."""
+    user_id = _current_user_id()
+    if user_id is None:
+        return _invalid_identity_response()
+
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return error_response("Invalid column IDs", 422)
+
+    try:
+        validated_data = ReorderSchema().load(payload)
+    except ValidationError:
+        return error_response("Invalid column IDs", 422)
+
+    try:
+        success, service_error = reorder_columns(
+            board_id,
+            validated_data["ordered_ids"],
+            user_id,
+        )
+
+        if service_error == "Board not found":
+            return error_response("Board not found", 404)
+
+        if service_error == "Forbidden":
+            return error_response("Forbidden", 403)
+
+        if service_error == "Invalid column IDs":
+            return error_response("Invalid column IDs", 422)
+
+        if not success:
+            db.session.rollback()
+            return error_response("Unable to reorder Columns", 500)
+
+        db.session.commit()
+
+    except SQLAlchemyError:
+        db.session.rollback()
+        return error_response("Unable to reorder Columns", 500)
+
+    return success_response({"message": "Columns reordered"})
