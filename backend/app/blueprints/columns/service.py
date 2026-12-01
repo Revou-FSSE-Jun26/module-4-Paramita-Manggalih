@@ -157,3 +157,41 @@ def update_column(
 
     db.session.flush()
     return column, None
+
+
+def delete_column(
+    column_id: UUID,
+    user_id: int,
+) -> tuple[Column | None, str | None]:
+    """Delete a Column according to Board membership and Card occupancy.
+
+    Board Administrators may delete populated Columns. Other Board members
+    may delete only Columns with no Card records, including soft-deleted Cards.
+
+    The ORM/database cascade permanently removes Cards, assignments, and
+    comments. Notifications are preserved through their ON DELETE SET NULL
+    foreign key. The caller owns the transaction and must commit or roll back.
+    """
+    column = get_column_by_id(column_id)
+    if column is None:
+        return None, "Column not found"
+
+    membership, access_error = require_board_access(
+        column.board_id,
+        user_id,
+    )
+    if access_error is not None:
+        return None, access_error
+
+    card_count = (
+        db.session.query(Card.id)
+        .filter(Card.column_id == column.id)
+        .count()
+    )
+
+    if membership.role != "administrator" and card_count > 0:
+        return None, "Column is not empty"
+
+    db.session.delete(column)
+
+    return column, None

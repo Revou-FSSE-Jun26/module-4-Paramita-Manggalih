@@ -411,7 +411,7 @@ NFR acceptance criteria remain as described in each source section of `requireme
   - `PATCH /api/columns/<id>`.
   - `DELETE /api/columns/<id>`.
 
-- [ ] **T049 [P1] — Implementasikan aturan penghapusan Column.**
+- [x] **T049 [P1] — Implementasikan aturan penghapusan Column.**
   - Board Member hanya dapat menghapus Column yang tidak memiliki Card.
   - Pemeriksaan mencakup Card yang sudah soft-deleted.
   - Board Administrator dapat menghapus Column populated sesuai design.
@@ -1049,4 +1049,3 @@ Sebuah task hanya dapat ditandai selesai apabila:
 7. Evidence tersedia jika task berkaitan dengan testing atau deployment.
 
 **Catatan:** Task list ini merupakan rencana implementasi. Status seluruh task dimulai dari belum dikerjakan. Jangan menandai task selesai sebelum ada bukti implementasi dan pengujian.
-

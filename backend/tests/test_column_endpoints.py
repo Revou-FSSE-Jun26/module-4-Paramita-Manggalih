@@ -6,7 +6,7 @@ from sqlalchemy import event
 
 from app import create_app
 from app.extensions import db
-from app.models import Board, BoardMembership, Column, User
+from app.models import Board, BoardMembership, Column, User, Card, CardAssignment, Comment, Notification
 
 
 @pytest.fixture
@@ -350,12 +350,14 @@ def test_delete_column_returns_200_for_board_administrator(client, app):
         assert db.session.get(Column, column_id) is None
 
 
-def test_delete_column_returns_403_for_board_member(client, app):
+def test_delete_column_member_can_delete_empty_column_legacy(client, app):
     with app.app_context():
         user = create_user("delete-member-column@example.com")
         board = create_board_for_user(user.id, role="member")
         column = create_column_for_board(board.id)
+
         column_id = str(column.id)
+        column_pk = column.id
         user_id = user.id
 
     response = client.delete(
@@ -363,9 +365,13 @@ def test_delete_column_returns_403_for_board_member(client, app):
         headers=auth_headers(app, user_id),
     )
 
-    assert response.status_code == 403
-    assert response.get_json() == {"error": "Forbidden"}
+    assert response.status_code == 200
+    assert response.get_json() == {
+        "data": {"message": "Column deleted"}
+    }
 
+    with app.app_context():
+        assert db.session.get(Column, column_pk) is None
 
 def test_delete_column_returns_404_when_missing(client, app):
     with app.app_context():
@@ -411,4 +417,250 @@ def test_column_endpoints_reject_invalid_uuid_path(client):
     )
 
     assert response.status_code == 404
+
+
+
+# --------------------------------------------------
+# T049: Column deletion authorization and cascade.
+# --------------------------------------------------
+
+def create_card_for_column(
+    column_id,
+    *,
+    title="T049 test card",
+    deleted=False,
+):
+    from datetime import datetime, timezone
+
+    card = Card(
+        column_id=column_id,
+        title=title,
+        order=1.0,
+        created_by=None,
+    )
+
+    if deleted:
+        card.deleted_at = datetime.now(timezone.utc).replace(tzinfo=None)
+
+    db.session.add(card)
+    db.session.flush()
+    return card
+
+
+def test_delete_column_member_can_delete_empty_column(client, app):
+    with app.app_context():
+        user = create_user("t049-member-empty@example.com")
+        board = create_board_for_user(user.id, role="member")
+        column = create_column_for_board(board.id)
+        column_id = str(column.id)
+        column_pk = column.id
+        user_id = user.id
+
+    response = client.delete(
+        f"/api/columns/{column_id}",
+        headers=auth_headers(app, user_id),
+    )
+
+    assert response.status_code == 200
+    assert response.get_json() == {
+        "data": {"message": "Column deleted"}
+    }
+
+    with app.app_context():
+        assert db.session.get(Column, column_pk) is None
+
+
+def test_delete_column_member_cannot_delete_populated_column(
+    client,
+    app,
+):
+    with app.app_context():
+        user = create_user("t049-member-active@example.com")
+        board = create_board_for_user(user.id, role="member")
+        column = create_column_for_board(board.id)
+        card = create_card_for_column(column.id)
+
+        column_id = str(column.id)
+
+        column_pk = column.id
+        card_id = card.id
+        user_id = user.id
+
+        db.session.commit()
+
+    response = client.delete(
+        f"/api/columns/{column_id}",
+        headers=auth_headers(app, user_id),
+    )
+
+    assert response.status_code == 403
+    assert response.get_json() == {"error": "Forbidden"}
+
+    with app.app_context():
+        assert db.session.get(Column, column_pk) is not None
+        assert db.session.get(Card, card_id) is not None
+
+
+def test_delete_column_member_cannot_delete_soft_deleted_card(
+    client,
+    app,
+):
+    with app.app_context():
+        user = create_user("t049-member-soft-deleted@example.com")
+        board = create_board_for_user(user.id, role="member")
+        column = create_column_for_board(board.id)
+
+        card = create_card_for_column(
+            column.id,
+            deleted=True,
+        )
+
+        column_id = str(column.id)
+
+        column_pk = column.id
+        card_id = card.id
+        user_id = user.id
+
+        db.session.commit()
+
+    response = client.delete(
+        f"/api/columns/{column_id}",
+        headers=auth_headers(app, user_id),
+    )
+
+    assert response.status_code == 403
+    assert response.get_json() == {"error": "Forbidden"}
+
+    with app.app_context():
+        retained_card = db.session.get(Card, card_id)
+        assert retained_card is not None
+        assert retained_card.deleted_at is not None
+
+
+def test_delete_column_admin_cascades_cards_and_preserves_notification(
+    client,
+    app,
+):
+    with app.app_context():
+        user = create_user("t049-admin-cascade@example.com")
+        board = create_board_for_user(user.id, role="administrator")
+        column = create_column_for_board(board.id)
+
+        card = create_card_for_column(
+            column.id,
+            title="Card for cascade",
+        )
+        card_id = card.id
+        column_id = str(column.id)
+
+        column_pk = column.id
+        assignment = CardAssignment(
+            card_id=card.id,
+            user_id=user.id,
+        )
+
+        comment = Comment(
+            card_id=card.id,
+            user_id=user.id,
+            body="T049 cascade test comment",
+        )
+
+        notification = Notification(
+            recipient_id=user.id,
+            actor_id=user.id,
+            card_id=card.id,
+            event_type="comment_added",
+            is_read=False,
+        )
+
+        db.session.add_all([
+            assignment,
+            comment,
+            notification,
+        ])
+        db.session.commit()
+
+        assignment_id = assignment.id
+        comment_id = comment.id
+        notification_id = notification.id
+        user_id = user.id
+
+    response = client.delete(
+        f"/api/columns/{column_id}",
+        headers=auth_headers(app, user_id),
+    )
+
+    assert response.status_code == 200
+    assert response.get_json() == {
+        "data": {"message": "Column deleted"}
+    }
+
+    with app.app_context():
+        assert db.session.get(Column, column_pk) is None
+        assert db.session.get(Card, card_id) is None
+        assert db.session.get(CardAssignment, assignment_id) is None
+        assert db.session.get(Comment, comment_id) is None
+
+        retained_notification = db.session.get(
+            Notification,
+            notification_id,
+        )
+
+        assert retained_notification is not None
+        assert retained_notification.card_id is None
+
+
+def test_delete_column_non_member_is_forbidden(client, app):
+    with app.app_context():
+        owner = create_user("t049-owner@example.com")
+        outsider = create_user("t049-outsider@example.com")
+
+        board = create_board_for_user(
+            owner.id,
+            role="administrator",
+        )
+        column = create_column_for_board(board.id)
+
+        column_id = str(column.id)
+
+        column_pk = column.id
+        outsider_id = outsider.id
+
+    response = client.delete(
+        f"/api/columns/{column_id}",
+        headers=auth_headers(app, outsider_id),
+    )
+
+    assert response.status_code == 403
+    assert response.get_json() == {"error": "Forbidden"}
+
+
+def test_delete_column_member_with_populated_column_does_not_delete_data(
+    client,
+    app,
+):
+    with app.app_context():
+        user = create_user("t049-member-preserve@example.com")
+        board = create_board_for_user(user.id, role="member")
+        column = create_column_for_board(board.id)
+        card = create_card_for_column(column.id)
+
+        column_id = str(column.id)
+
+        column_pk = column.id
+        card_id = card.id
+        user_id = user.id
+
+        db.session.commit()
+
+    response = client.delete(
+        f"/api/columns/{column_id}",
+        headers=auth_headers(app, user_id),
+    )
+
+    assert response.status_code == 403
+
+    with app.app_context():
+        assert db.session.get(Column, column_pk) is not None
+        assert db.session.get(Card, card_id) is not None
 

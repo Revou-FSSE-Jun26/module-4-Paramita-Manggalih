@@ -13,9 +13,11 @@ from app.blueprints.columns.service import (
     create_column,
     get_column_by_id,
     update_column,
+    delete_column,
 )
 from app.extensions import db
 from app.responses import error_response, success_response
+from sqlalchemy.exc import SQLAlchemyError
 
 
 bp = Blueprint("columns", __name__, url_prefix="/api")
@@ -117,26 +119,29 @@ def update_column_endpoint(column_id):
 @bp.delete("/columns/<uuid:column_id>")
 @jwt_required()
 def delete_column_endpoint(column_id):
-    """Delete a Column; this endpoint currently requires Board Administrator."""
+    """Delete a Column using Board-role and Card-occupancy rules."""
     user_id = _current_user_id()
     if user_id is None:
         return _invalid_identity_response()
 
-    column = get_column_by_id(column_id)
-    if column is None:
+    column, service_error = delete_column(column_id, user_id)
+
+    if service_error == "Column not found":
         return error_response("Column not found", 404)
 
-    _membership, access_error = require_board_access(
-        column.board_id,
-        user_id,
-        require_admin=True,
-    )
+    if service_error == "Board not found":
+        return error_response("Board not found", 404)
 
-    access_response = _board_access_response(access_error)
-    if access_response is not None:
-        return access_response
+    if service_error in ("Forbidden", "Column is not empty"):
+        return error_response("Forbidden", 403)
 
-    db.session.delete(column)
-    db.session.commit()
+    if column is None:
+        return error_response("Unable to delete Column", 500)
+
+    try:
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        return error_response("Unable to delete Column", 500)
 
     return success_response({"message": "Column deleted"})
