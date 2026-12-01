@@ -393,7 +393,7 @@ NFR acceptance criteria remain as described in each source section of `requireme
   - `DELETE /api/boards/<id>/members/<user_id>`.
   - Pertahankan statusnya sebagai endpoint `[DECISION]`.
 
-- [ ] **T046 [P1] — Implementasikan dashboard Board.**
+- [x] **T046 [P1] — Implementasikan dashboard Board.**
   - Halaman `/`.
   - Daftar hanya board yang dapat diakses pengguna.
   - Sediakan aksi membuat dan membuka board.
