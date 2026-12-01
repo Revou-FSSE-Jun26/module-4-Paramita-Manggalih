@@ -195,3 +195,36 @@ def delete_column(
     db.session.delete(column)
 
     return column, None
+
+
+def reorder_columns(
+    board_id: int,
+    ordered_ids: list[UUID],
+    user_id: int,
+) -> tuple[bool, str | None]:
+    # Full-list reorder. Caller owns transaction commit/rollback.
+    _, access_error = require_board_access(board_id, user_id)
+    if access_error is not None:
+        return False, access_error
+
+    if not isinstance(ordered_ids, list):
+        return False, "Invalid column IDs"
+    try:
+        submitted_ids = set(ordered_ids)
+    except TypeError:
+        return False, "Invalid column IDs"
+    if len(submitted_ids) != len(ordered_ids):
+        return False, "Invalid column IDs"
+
+    columns = db.session.query(Column).filter(
+        Column.board_id == board_id
+    ).all()
+    by_id = {column.id: column for column in columns}
+    if len(ordered_ids) != len(columns) or submitted_ids != set(by_id):
+        return False, "Invalid column IDs"
+
+    for index, column_id in enumerate(ordered_ids, start=1):
+        by_id[column_id].order = float(index)
+
+    db.session.flush()
+    return True, None

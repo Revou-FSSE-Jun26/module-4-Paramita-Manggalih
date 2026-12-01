@@ -636,7 +636,8 @@ Endpoint `PATCH /api/boards/<id>/columns/reorder` menerima payload berupa daftar
 { "ordered_ids": ["uuid-1", "uuid-2", "uuid-3"] }
 ```
 
-Service layer menetapkan nilai Float `order` baru untuk setiap kolom berdasarkan posisi dalam array: kolom ke-i mendapat `order = i + 1.0` (atau menggunakan midpoint jika tidak semua kolom disertakan). `[DECISION]`
+T050_DECISION_FULL_LIST
+Request wajib memuat seluruh UUID Column yang saat ini berada pada Board terkait, masing-masing tepat satu kali. Daftar parsial, UUID duplikat, UUID tidak valid/tidak ditemukan, atau UUID milik Board lain ditolak dengan HTTP 422 (`Invalid column IDs`). Service membandingkan himpunan `ordered_ids` dengan seluruh ID Column pada Board. Setelah validasi berhasil, Column ke-i diberi Float `order = i + 1.0`. Strategi midpoint tidak digunakan pada kontrak full-list reorder.
 
 ### 5.6 Keamanan Transaksi
 

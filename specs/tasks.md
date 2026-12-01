@@ -417,7 +417,7 @@ NFR acceptance criteria remain as described in each source section of `requireme
   - Board Administrator dapat menghapus Column populated sesuai design.
   - Terapkan cascade secara transaksional.
 
-- [ ] **T050 [P1] — Finalisasi kontrak reorder Column.**
+- [x] **T050 [P1] — Finalisasi kontrak reorder Column.**
   - Tetapkan request payload dan validasinya berdasarkan design.
   - Validasi seluruh Column termasuk kepemilikan board.
   - Terapkan Float order strategy.

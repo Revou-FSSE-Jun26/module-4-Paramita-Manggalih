@@ -18,6 +18,7 @@ from app.blueprints.columns.service import (
     get_column_by_id,
     require_column_access,
     update_column,
+    reorder_columns,
 )
 from app.blueprints.boards.service import create_board
 
@@ -314,3 +315,94 @@ def test_column_schema_serializes_public_fields(app):
         assert result["is_done"] is False
         assert "id" in result
         assert "created_at" in result
+
+
+def test_reorder_columns_sets_float_order_and_persists(app):
+    with app.app_context():
+        user = make_user("reorder-persist@example.com")
+        board = make_board(user)
+        first = Column(board_id=board.id, name="To Do", order=1.0, is_done=False)
+        second = Column(board_id=board.id, name="Doing", order=2.0, is_done=False)
+        third = Column(board_id=board.id, name="Done", order=3.0, is_done=True)
+        db.session.add_all([first, second, third])
+        db.session.flush()
+        ids = [third.id, first.id, second.id]
+
+        success, error = reorder_columns(board.id, ids, user.id)
+        assert success is True
+        assert error is None
+        db.session.commit()
+        db.session.expire_all()
+
+        saved = db.session.query(Column).filter_by(
+            board_id=board.id
+        ).order_by(Column.order).all()
+        assert [column.id for column in saved] == ids
+        assert [column.order for column in saved] == [1.0, 2.0, 3.0]
+
+
+def test_reorder_columns_rejects_partial_list(app):
+    with app.app_context():
+        user = make_user("reorder-partial@example.com")
+        board = make_board(user)
+        first = Column(board_id=board.id, name="To Do", order=1.0, is_done=False)
+        second = Column(board_id=board.id, name="Done", order=2.0, is_done=False)
+        db.session.add_all([first, second])
+        db.session.flush()
+
+        success, error = reorder_columns(board.id, [first.id], user.id)
+        assert success is False
+        assert error == "Invalid column IDs"
+        assert first.order == 1.0
+        assert second.order == 2.0
+
+
+def test_reorder_columns_rejects_foreign_board_column(app):
+    with app.app_context():
+        owner = make_user("reorder-owner@example.com")
+        other = make_user("reorder-other@example.com")
+        board = make_board(owner)
+        other_board = make_board(other)
+        own = Column(board_id=board.id, name="Own", order=1.0, is_done=False)
+        foreign = Column(board_id=other_board.id, name="Foreign", order=1.0, is_done=False)
+        db.session.add_all([own, foreign])
+        db.session.flush()
+
+        success, error = reorder_columns(board.id, [own.id, foreign.id], owner.id)
+        assert success is False
+        assert error == "Invalid column IDs"
+
+
+def test_reorder_columns_rejects_non_member(app):
+    with app.app_context():
+        owner = make_user("reorder-owner-member@example.com")
+        outsider = make_user("reorder-outsider@example.com")
+        board = make_board(owner)
+        column = Column(board_id=board.id, name="To Do", order=1.0, is_done=False)
+        db.session.add(column)
+        db.session.flush()
+
+        success, error = reorder_columns(board.id, [column.id], outsider.id)
+        assert success is False
+        assert error == "Forbidden"
+
+
+def test_reorder_columns_returns_board_not_found(app):
+    with app.app_context():
+        user = make_user("reorder-no-board@example.com")
+        success, error = reorder_columns(999999, [], user.id)
+        assert success is False
+        assert error == "Board not found"
+
+
+def test_reorder_columns_rejects_duplicate_ids(app):
+    with app.app_context():
+        user = make_user("reorder-duplicate@example.com")
+        board = make_board(user)
+        column = Column(board_id=board.id, name="To Do", order=1.0, is_done=False)
+        db.session.add(column)
+        db.session.flush()
+
+        success, error = reorder_columns(board.id, [column.id, column.id], user.id)
+        assert success is False
+        assert error == "Invalid column IDs"
